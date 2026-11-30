@@ -1,47 +1,30 @@
-name: Slips Only - Unfiltered Scores
+name: Football News Bot
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'  # Every 5 mins - GitHub minimum, checks ALL sources
+  workflow_dispatch:  # Manual Run button
 
 permissions:
   contents: write
 
-concurrency:
-  group: news-bot
-  cancel-in-progress: false
-
-on:
-  schedule:
-    - cron: '30 4 * * *'    # MORNING SLIP 7:30 EAT
-    - cron: '30 7 * * *'    # FREEDOM SLIP 10:30 EAT
-    - cron: '30 9 * * *'    # ACCUMULATIVE SLIP 12:30 EAT
-    - cron: '30 20 * * *'   # RESULTS 23:30 EAT
-  workflow_dispatch:
-
 jobs:
-  news_pred:
+  news:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: Install
-        run: pip install requests Pillow
-
-      - name: Run Bot
+      - name: Run News Bot
         env:
           FB_TOKEN: ${{ secrets.FB_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
         run: python news.py
-
-      - name: Save History - No More Repeat + Honest BOOM
+      - name: Save Posted News
         run: |
-          git config --global user.name "Unfiltered Bot"
-          git config --global user.email "bot@unfiltered.com"
-          git pull --rebase || true
-          git add posted_bot.json today_tips.json || true
-          git diff --staged --quiet || git commit -m "Save posted history + tips [skip ci]"
-          git push || echo "Push failed - retry"
+          git config user.name "news-bot"
+          git config user.email "bot@unfiltered.com"
+          git add posted_news.json || true
+          git commit -m "Update posted news" || echo "No changes"
+          git push || echo "Push failed"

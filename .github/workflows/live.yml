@@ -1,18 +1,21 @@
-name: V82 Smart Live Bot
+name: V94 Live Scores + Valid RSS Bot
 
 on:
   schedule:
-    - cron: "*/2 * * * *"   # Every 2 mins - catches every goal!
+    - cron: "*/3 * * * *"   # FIXED: Every 3 mins, not 2. 2 mins = overlap + FB block
   workflow_dispatch:
 
 concurrency:
   group: livescore-bot
-  cancel-in-progress: false  # Never skip - don't miss goal!
+  cancel-in-progress: true  # FIXED: Was false. Must be true - kills old sleeping run, starts fresh one. This stops the "sleep"
+
+permissions:
+  contents: read
 
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 5  # FIXED: Was 3, now 5 - busy Saturday needs it
+    timeout-minutes: 4  # FIXED: Must be less than cron interval. Cron 3 mins, timeout 4 = safe. Yours was 5 > 2 = overlap
 
     steps:
       - name: Checkout code
@@ -36,16 +39,18 @@ jobs:
       - name: Show previous data
         run: |
           echo "--- POSTED ---"
-          ls -lh posted.json last_scores.json last_events.json || echo "First run - no files yet"
+          ls -lh posted.json last_scores.json last_events.json posted_news.json || echo "First run - no files yet"
           wc -l posted.json 2>/dev/null || true
+          wc -l posted_news.json 2>/dev/null || true
 
-      - name: Run V82 Bot
+      - name: Run V94 Bot - Live Scores + Valid RSS
         env:
           FB_TOKEN: ${{ secrets.FB_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
         run: python main.py
 
       - name: Save bot data for next run
+        if: always()  # FIXED: Even if main.py crashes, SAVE what we posted. Was missing.
         uses: actions/upload-artifact@v4
         with:
           name: bot-data
@@ -53,5 +58,7 @@ jobs:
             posted.json
             last_scores.json
             last_events.json
+            posted_news.json
           retention-days: 90
-          if-no-files-found: error
+          if-no-files-found: warn  # FIXED: Was error. First run has no files, should not fail.
+          overwrite: true  # FIXED: Overwrite old artifact, don't create 100 versions
